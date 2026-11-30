@@ -99,7 +99,7 @@ export const ReadyOverlay: React.FC<ReadyOverlayProps> = ({
         )}
 
         <p className="text-xs text-white/70 mb-2.5">
-          🎯 Eat <span className="text-emerald-400 font-bold">{level.targetApples} apples</span> in{" "}
+          🎯 Collect <span className="text-purple-300 font-bold">{level.targetApples} coins</span> in{" "}
           <span className="text-amber-300 font-bold">{level.timeLimit}s</span>!
         </p>
 

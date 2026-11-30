@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { DifficultyConfig, Status, ThemeConfig } from "../utils/types";
 
 interface GameHudProps {
@@ -77,10 +78,17 @@ export const GameHud: React.FC<GameHudProps> = ({
           : "w-full max-w-4xl glass-panel rounded-xl sm:rounded-2xl p-1.5 px-2 sm:p-2 sm:px-4 flex items-center justify-between shadow-xl border border-white/10 shrink-0 z-20 transition-all duration-300"
       }
     >
-      {/* LEFT: APPLES GOAL, LEVEL MAP TRIGGER & MAP/DIFFICULTY BADGE */}
+      {/* LEFT: COINS GOAL, LEVEL MAP TRIGGER & MAP/DIFFICULTY BADGE */}
       <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-        <div className="flex items-center gap-1">
-          <span className="text-lg sm:text-2xl animate-bounce">🍎</span>
+        <div className="flex items-center gap-1.5">
+          <Image
+            src="/coin-regular-sm.png"
+            alt="Coin"
+            width={28}
+            height={28}
+            className="w-6 h-6 sm:w-7 sm:h-7 animate-bounce object-contain"
+            unoptimized
+          />
           <div>
             <div className="hidden sm:block text-[9px] uppercase tracking-wider text-emerald-400 font-extrabold leading-none">
               Goal

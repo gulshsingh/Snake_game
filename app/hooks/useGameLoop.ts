@@ -3,7 +3,7 @@ import { soundFx } from "../utils/audio";
 import { drawBoardBackground, drawObstacles, drawPendingObstacles } from "../utils/mapRenderer";
 import { drawSerpent } from "../utils/snakeRenderer";
 import {
-  drawApples,
+  drawCoins,
   drawParticlesAndTexts,
   drawReadyHint,
   drawResumeGraceOverlay,
@@ -80,7 +80,7 @@ export function useGameLoop({
       const { cols, rows } = gridSizeRef.current;
       const width = cols * c;
       const height = rows * c;
-      const dpr = width > 0 ? Math.max(1, canvas.width / width) : 1;
+      const dpr = width > 0 && canvas.width > 0 ? canvas.width / width : 1;
       const theme = themeRef.current;
       const g = gameRef.current;
 
@@ -97,7 +97,7 @@ export function useGameLoop({
 
       drawPendingObstacles(ctx, g.pendingObstacles || [], c, theme, timeNow);
       drawObstacles(ctx, g.obstacles, c, theme, timeNow);
-      drawApples(ctx, g.food, g.golden, c, theme, timeNow);
+      drawCoins(ctx, g.food, g.golden, c, theme, timeNow, dpr);
 
       mouthOpenRef.current = drawSerpent({
         ctx,

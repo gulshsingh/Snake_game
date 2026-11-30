@@ -36,6 +36,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     <div
       className="absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-4 text-center z-40 select-none cursor-pointer"
       style={{ touchAction: "manipulation" }}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
       onClick={(e) => {
         if (e.target === e.currentTarget) onRetry();
       }}
@@ -53,7 +56,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         {/* Subtitle / Reason */}
         <p className="text-xs text-white/70 mb-4 max-w-xs pointer-events-none">
           {isTimeUp
-            ? `You needed ${Math.max(0, targetApples - applesEaten)} more apples to complete Level ${level.level}.`
+            ? `You needed ${Math.max(0, targetApples - applesEaten)} more coins to complete Level ${level.level}.`
             : `Crashed in Level ${level.level}: ${level.title}!`}
           {session && sessionTheme && sessionDifficulty
             ? ` (${sessionTheme.icon} ${sessionTheme.name} • ${sessionDifficulty.label} ${sessionDifficulty.dots || "●●○○"})`
@@ -63,8 +66,8 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         {/* Stats Card */}
         <div className="w-full bg-white/5 rounded-2xl p-3 border border-white/10 mb-5 flex items-center justify-around text-xs pointer-events-none">
           <div>
-            <div className="text-white/50 text-[10px] uppercase font-bold">Apples</div>
-            <div className="text-base sm:text-lg font-black text-emerald-400 tabular-nums">
+            <div className="text-white/50 text-[10px] uppercase font-bold">Coins</div>
+            <div className="text-base sm:text-lg font-black text-purple-300 tabular-nums">
               {applesEaten} / {targetApples}
             </div>
           </div>

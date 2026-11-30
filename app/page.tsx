@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { THEMES, getMainBackgroundGradient } from "./utils/themes";
 import { getLayeredDifficultyConfig } from "./utils/sessionGenerator";
 import { useViewportCanvas } from "./hooks/useViewportCanvas";
@@ -18,6 +18,7 @@ import { PauseOverlay } from "./components/PauseOverlay";
 export default function SnakeGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const boardContainerRef = useRef<HTMLDivElement>(null);
   const gridSizeProxyRef = useRef({ cols: 20, rows: 20 });
   const cellProxyRef = useRef(26);
   const toggleFullscreenProxyRef = useRef<() => void>(() => {});
@@ -28,13 +29,20 @@ export default function SnakeGame() {
     toggleFullscreenRef: toggleFullscreenProxyRef,
   });
 
+  const handleGridMetrics = useCallback((cols: number, rows: number, cell: number) => {
+    gridSizeProxyRef.current = { cols, rows };
+    cellProxyRef.current = cell;
+  }, []);
+
   const viewport = useViewportCanvas({
     mainRef,
+    boardContainerRef,
     controlMode: session.controlMode,
     statusRef: session.statusRef,
     sessionRef: session.sessionRef,
     gameRef: session.game,
     applySessionToGame: session.applySessionToGame,
+    onGridMetrics: handleGridMetrics,
     onTurn: (d) => session.turnRef.current(d),
   });
 
@@ -152,6 +160,7 @@ export default function SnakeGame() {
       />
 
       <div
+        ref={boardContainerRef}
         className="flex-1 w-full flex items-center justify-center relative min-h-0 py-1"
         onTouchStart={viewport.onTouchStart}
         onTouchMove={viewport.onTouchMove}
@@ -159,14 +168,12 @@ export default function SnakeGame() {
         style={{ touchAction: "none" }}
       >
         <div
-          className="relative overflow-hidden rounded-xl sm:rounded-2xl shadow-2xl border-2 sm:border-4 transition-all"
+          className="relative box-content overflow-hidden rounded-xl sm:rounded-2xl shadow-2xl border-2 sm:border-4"
           style={{
             borderColor: activeTheme.boardBorder,
             boxShadow: `0 15px 40px -10px ${activeTheme.boardBorder}66, 0 0 25px ${activeTheme.boardBorder}33`,
             width: viewport.canvasDim.width,
             height: viewport.canvasDim.height,
-            maxWidth: "calc(100vw - 12px)",
-            maxHeight: "100%",
           }}
         >
           <canvas
@@ -174,8 +181,8 @@ export default function SnakeGame() {
             width={Math.round(viewport.canvasDim.width * viewport.canvasDim.dpr)}
             height={Math.round(viewport.canvasDim.height * viewport.canvasDim.dpr)}
             style={{
-              width: viewport.canvasDim.width,
-              height: viewport.canvasDim.height,
+              width: "100%",
+              height: "100%",
             }}
             className="block pointer-events-none"
           />

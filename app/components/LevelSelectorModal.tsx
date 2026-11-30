@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { LevelConfig, LevelProgress } from "../utils/types";
 import { getLevelBatch, TIER_CONFIG } from "../utils/levels";
 
@@ -194,8 +195,15 @@ export const LevelSelectorModal: React.FC<LevelSelectorModalProps> = ({
 
                 {/* Target & Time Meta */}
                 <div className="mt-1 pt-1 border-t border-white/5 flex items-center justify-between text-[10px] sm:text-[11px] text-white/70">
-                  <span className="flex items-center gap-0.5 font-bold text-white">
-                    <span>🍏</span>
+                  <span className="flex items-center gap-1 font-bold text-white">
+                    <Image
+                      src="/coin-regular-sm.png"
+                      alt="Coin"
+                      width={14}
+                      height={14}
+                      className="w-3.5 h-3.5 object-contain"
+                      unoptimized
+                    />
                     <span>{lvl.targetApples}</span>
                   </span>
                   <span className="flex items-center gap-0.5 font-bold text-amber-300">

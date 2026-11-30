@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useCallback } from "react";
+import Image from "next/image";
 import { LevelConfig } from "../utils/types";
 
 interface LevelClearModalProps {
@@ -114,9 +115,17 @@ export const LevelClearModal: React.FC<LevelClearModalProps> = ({
           </div>
           <div className="w-px h-8 bg-white/10" />
           <div>
-            <div className="text-white/50 text-[10px] uppercase font-bold">Apples</div>
-            <div className="text-sm sm:text-base font-black text-emerald-400 tabular-nums">
-              {level.targetApples} 🍏
+            <div className="text-white/50 text-[10px] uppercase font-bold">Coins</div>
+            <div className="text-sm sm:text-base font-black text-purple-300 tabular-nums flex items-center justify-center gap-1">
+              <span>{level.targetApples}</span>
+              <Image
+                src="/coin-regular-sm.png"
+                alt="Coin"
+                width={16}
+                height={16}
+                className="w-4 h-4 object-contain"
+                unoptimized
+              />
             </div>
           </div>
         </div>

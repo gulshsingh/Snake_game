@@ -277,13 +277,28 @@ export function useSnakeSession({
         setIsMuted(soundFx.muted);
       } catch {}
 
-      setIsMobileDevice(
-        typeof window !== "undefined" &&
-          ("ontouchstart" in window || navigator.maxTouchPoints > 0 || window.innerWidth < 768)
-      );
+      const checkMobileDevice = () => {
+        if (typeof window === "undefined") return false;
+        const isCoarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+        const hasTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+        return isCoarse || (hasTouch && window.innerWidth < 1024) || window.innerWidth < 640;
+      };
+      setIsMobileDevice(checkMobileDevice());
       initFreshSession(undefined, undefined, undefined, initialLvl, lockedSession);
     });
-    return () => cancelAnimationFrame(rafId);
+    const onResizeDevice = () => {
+      if (typeof window === "undefined") return;
+      const isCoarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+      const hasTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+      setIsMobileDevice(
+        isCoarse || (hasTouch && window.innerWidth < 1024) || window.innerWidth < 640
+      );
+    };
+    window.addEventListener("resize", onResizeDevice);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResizeDevice);
+    };
   }, [initFreshSession]);
 
   const toggleControlMode = useCallback(() => {
