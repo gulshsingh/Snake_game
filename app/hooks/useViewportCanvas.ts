@@ -12,6 +12,7 @@ import { Direction, GameSessionConfig, Status } from "../utils/types";
 
 interface UseViewportCanvasParams {
   mainRef: React.RefObject<HTMLElement | null>;
+  boardContainerRef: React.RefObject<HTMLDivElement | null>;
   controlMode: "dpad" | "swipe";
   statusRef: React.RefObject<Status>;
   sessionRef: React.RefObject<GameSessionConfig | null>;
@@ -22,16 +23,19 @@ interface UseViewportCanvasParams {
     rows: number,
     isPortrait: boolean
   ) => void;
+  onGridMetrics?: (cols: number, rows: number, cell: number) => void;
   onTurn: (dir: Direction) => void;
 }
 
 export function useViewportCanvas({
   mainRef,
+  boardContainerRef,
   controlMode,
   statusRef,
   sessionRef,
   gameRef,
   applySessionToGame,
+  onGridMetrics,
   onTurn,
 }: UseViewportCanvasParams) {
   const gridSizeRef = useRef({ cols: 20, rows: 20 });
@@ -54,7 +58,10 @@ export function useViewportCanvas({
 
     const screenW = window.innerWidth;
     const screenH = window.innerHeight;
-    const isMobile = screenW < 768;
+    const isCoarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    const hasTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    const isMobile =
+      isCoarsePointer || (hasTouch && screenW < 1024) || screenW < 640;
     const isPortrait = screenH > screenW;
 
     const isFs =
@@ -64,26 +71,49 @@ export function useViewportCanvas({
         (document as unknown as { webkitFullscreenElement: Element }).webkitFullscreenElement
       );
 
-    let reservedH = 0;
-    if (isFs) {
-      reservedH = isMobile && controlMode === "dpad" ? 140 : 0;
-    } else if (isMobile) {
-      reservedH = controlMode === "dpad" && isPortrait ? 190 : 70;
+    const borderPx = screenW >= 640 ? 8 : 4; // matches border-2 sm:border-4 on wrapper
+    const containerEl = boardContainerRef.current;
+
+    let availableW: number;
+    let availableH: number;
+
+    if (containerEl && containerEl.clientWidth > 0 && containerEl.clientHeight > 0) {
+      const style = window.getComputedStyle(containerEl);
+      const padX =
+        (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const padY =
+        (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const innerW = containerEl.clientWidth - padX - borderPx - (isFs ? 0 : isMobile ? 8 : 16);
+      const innerH = containerEl.clientHeight - padY - borderPx;
+      availableW = Math.max(120, isFs ? innerW : Math.min(innerW, 1800));
+      availableH = Math.max(120, innerH);
     } else {
-      reservedH = 90;
+      let reservedH = 0;
+      if (isFs) {
+        reservedH = isMobile && controlMode === "dpad" ? 140 : 0;
+      } else if (isMobile) {
+        reservedH = controlMode === "dpad" && isPortrait ? 190 : 120;
+      } else {
+        reservedH = 120;
+      }
+      availableW = isFs
+        ? Math.max(200, screenW - borderPx)
+        : Math.max(200, Math.min(screenW - (isMobile ? 16 : 28) - borderPx, 1800));
+      availableH = Math.max(200, screenH - reservedH - borderPx);
     }
 
-    const availableW = isFs ? screenW : Math.min(screenW - (isMobile ? 12 : 24), 1400);
-    const availableH = Math.max(200, screenH - reservedH);
-
-    const targetCell = isMobile ? (isPortrait ? 22 : 20) : 38;
-    const cols = Math.max(isMobile ? 12 : 16, Math.floor(availableW / targetCell));
+    const targetCell = isMobile
+      ? Math.max(18, Math.min(26, Math.round(Math.min(availableW, availableH) / 16)))
+      : Math.max(24, Math.min(38, Math.round(Math.min(availableW * 0.75, availableH) / 21)));
+    const minCols = isMobile ? 12 : Math.min(16, Math.max(12, Math.floor(availableW / targetCell)));
+    const cols = Math.max(minCols, Math.floor(availableW / targetCell));
     const rows = Math.max(12, Math.floor(availableH / targetCell));
 
-    const c = Math.min(Math.floor(availableW / cols), Math.floor(availableH / rows));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const c = Math.max(10, Math.min(Math.floor(availableW / cols), Math.floor(availableH / rows)));
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
     cellRef.current = c;
     gridSizeRef.current = { cols, rows };
+    onGridMetrics?.(cols, rows, c);
 
     setCanvasDim({ width: cols * c, height: rows * c, cols, rows, dpr });
 
@@ -116,6 +146,10 @@ export function useViewportCanvas({
         p.x = Math.max(0, Math.min(cols - 1, p.x));
         p.y = Math.max(0, Math.min(rows - 1, p.y));
       });
+      g.prevSnake?.forEach((p) => {
+        p.x = Math.max(0, Math.min(cols - 1, p.x));
+        p.y = Math.max(0, Math.min(rows - 1, p.y));
+      });
       g.food.x = Math.max(0, Math.min(cols - 1, g.food.x));
       g.food.y = Math.max(0, Math.min(rows - 1, g.food.y));
       if (g.obstacles && g.obstacles.length) {
@@ -136,6 +170,16 @@ export function useViewportCanvas({
           });
         g.obstacles = ensureFullConnectivity(cols, rows, g.snake[0], clamped);
       }
+      if (g.pendingObstacles && g.pendingObstacles.length) {
+        const snakeKeys = new Set(g.snake.map((p) => `${p.x},${p.y}`));
+        const obsKeys = new Set(g.obstacles.map((o) => `${o.x},${o.y}`));
+        const foodKey = `${g.food.x},${g.food.y}`;
+        g.pendingObstacles = g.pendingObstacles.filter((p) => {
+          if (p.x < 0 || p.x >= cols || p.y < 0 || p.y >= rows) return false;
+          const k = `${p.x},${p.y}`;
+          return !snakeKeys.has(k) && !obsKeys.has(k) && k !== foodKey;
+        });
+      }
       if (
         g.snake.some((s) => s.x === g.food.x && s.y === g.food.y) ||
         g.obstacles.some((o) => o.x === g.food.x && o.y === g.food.y)
@@ -154,11 +198,19 @@ export function useViewportCanvas({
         g.golden.y = nextGolden.y;
       }
     }
-  }, [controlMode, applySessionToGame, gameRef, sessionRef, statusRef]);
+  }, [boardContainerRef, controlMode, applySessionToGame, gameRef, onGridMetrics, sessionRef, statusRef]);
 
   useEffect(() => {
     const rafId = requestAnimationFrame(handleResize);
     window.addEventListener("resize", handleResize);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && boardContainerRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        handleResize();
+      });
+      resizeObserver.observe(boardContainerRef.current);
+    }
 
     const onFsChange = () => {
       const isFs = !!(
@@ -175,10 +227,11 @@ export function useViewportCanvas({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
+      resizeObserver?.disconnect();
       document.removeEventListener("fullscreenchange", onFsChange);
       document.removeEventListener("webkitfullscreenchange", onFsChange);
     };
-  }, [handleResize]);
+  }, [boardContainerRef, handleResize]);
 
   useEffect(() => {
     if (!isFullscreen) {

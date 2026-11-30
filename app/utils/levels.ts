@@ -151,7 +151,7 @@ export function getLevelConfig(lvlNum: number): LevelConfig {
     themeId: biome.themeId,
     star3Time,
     star2Time,
-    description: `Level ${level}: Eat ${targetApples} apples in under ${timeLimit}s. Biome: ${biome.names[intraIndex]}.`,
+    description: `Level ${level}: Collect ${targetApples} coins in under ${timeLimit}s. Biome: ${biome.names[intraIndex]}.`,
   };
 }
 

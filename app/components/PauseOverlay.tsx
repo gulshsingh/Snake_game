@@ -60,8 +60,8 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
         {/* Live Progress Snapshot */}
         <div className="w-full bg-white/5 rounded-2xl p-2.5 border border-white/10 mb-4 flex items-center justify-around text-xs pointer-events-none">
           <div>
-            <div className="text-white/50 text-[10px] uppercase font-bold">Apples</div>
-            <div className="text-base font-black text-emerald-400 tabular-nums">
+            <div className="text-white/50 text-[10px] uppercase font-bold">Coins</div>
+            <div className="text-base font-black text-purple-300 tabular-nums">
               {applesEaten} / {level.targetApples}
             </div>
           </div>

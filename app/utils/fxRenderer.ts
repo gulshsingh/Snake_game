@@ -96,128 +96,272 @@ export function pushFloatingText(
   });
 }
 
-export function drawApples(
+const coinImageCache: Record<string, HTMLImageElement> = {};
+const coinMipCache: Record<string, HTMLCanvasElement> = {};
+
+function getCoinImage(src: string): HTMLImageElement | null {
+  if (typeof window === "undefined") return null;
+  let img = coinImageCache[src];
+  if (!img) {
+    img = new window.Image();
+    img.src = src;
+    coinImageCache[src] = img;
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/**
+ * Downscales the 512px coin sprite in <=2x halving steps so small cells (20-48px) stay razor-sharp.
+ */
+function getCoinMipCanvas(src: string, targetBackingPx: number): HTMLCanvasElement | null {
+  const img = getCoinImage(src);
+  if (!img || typeof document === "undefined") return null;
+
+  const size = Math.max(16, Math.round(targetBackingPx));
+  const key = `${src}@${size}`;
+  if (coinMipCache[key]) return coinMipCache[key];
+
+  let curr: HTMLImageElement | HTMLCanvasElement = img;
+  let currW = img.naturalWidth;
+  let currH = img.naturalHeight;
+
+  while (currW > size * 1.8) {
+    const nextW = Math.max(size, Math.floor(currW / 2));
+    const nextH = Math.max(size, Math.floor(currH / 2));
+    const stepCanvas = document.createElement("canvas");
+    stepCanvas.width = nextW;
+    stepCanvas.height = nextH;
+    const sctx = stepCanvas.getContext("2d");
+    if (!sctx) break;
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = "high";
+    sctx.drawImage(curr, 0, 0, nextW, nextH);
+    curr = stepCanvas;
+    currW = nextW;
+    currH = nextH;
+  }
+
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = size;
+  outCanvas.height = size;
+  const octx = outCanvas.getContext("2d");
+  if (!octx) return null;
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = "high";
+  octx.drawImage(curr, 0, 0, size, size);
+
+  coinMipCache[key] = outCanvas;
+  return outCanvas;
+}
+
+function drawFallbackCoin(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  isGold: boolean
+) {
+  const grad = ctx.createRadialGradient(
+    cx - radius * 0.25,
+    cy - radius * 0.25,
+    radius * 0.1,
+    cx,
+    cy,
+    radius
+  );
+  if (isGold) {
+    grad.addColorStop(0, "#fef08a");
+    grad.addColorStop(0.55, "#facc15");
+    grad.addColorStop(1, "#b45309");
+  } else {
+    grad.addColorStop(0, "#a5b4fc");
+    grad.addColorStop(0.55, "#c084fc");
+    grad.addColorStop(1, "#ec4899");
+  }
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = isGold ? "#fef9c3" : "#f5d0fe";
+  ctx.lineWidth = Math.max(1.5, radius * 0.12);
+  ctx.stroke();
+}
+
+function drawSpinningCoin(params: {
+  ctx: CanvasRenderingContext2D;
+  src: string;
+  cx: number;
+  cy: number;
+  baseY: number;
+  c: number;
+  coinSize: number;
+  spinAngle: number;
+  auraColorInner: string;
+  auraColorOuter: string;
+  auraRadius: number;
+  rimColors: [string, string, string];
+  isGold: boolean;
+  dpr: number;
+}) {
+  const {
+    ctx,
+    src,
+    cx,
+    cy,
+    baseY,
+    c,
+    coinSize,
+    spinAngle,
+    auraColorInner,
+    auraColorOuter,
+    auraRadius,
+    rimColors,
+    isGold,
+    dpr,
+  } = params;
+
+  const cosA = Math.cos(spinAngle);
+  const sinA = Math.sin(spinAngle);
+  const absCos = Math.abs(cosA);
+  const scaleX = Math.max(0.14, absCos);
+  const rimShift = sinA * c * 0.13;
+  const rx = coinSize * 0.47 * scaleX;
+  const ry = coinSize * 0.47;
+
+  // Ambient glow aura
+  const aura = ctx.createRadialGradient(cx, cy, c * 0.1, cx, cy, auraRadius);
+  aura.addColorStop(0, auraColorInner);
+  aura.addColorStop(1, auraColorOuter);
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(cx, cy, auraRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dynamic ground shadow that narrows as coin rotates edge-on
+  ctx.fillStyle = "rgba(0,0,0,0.38)";
+  ctx.beginPath();
+  ctx.ellipse(
+    cx,
+    baseY + c * 0.41,
+    c * 0.34 * (0.45 + 0.55 * scaleX),
+    c * 0.12,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+
+  // 3D metallic coin edge thickness during 360-degree rotation
+  const backX = cx - rimShift * 0.5;
+  const frontX = cx + rimShift * 0.5;
+  if (Math.abs(rimShift) > 0.4) {
+    const rimGrad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+    rimGrad.addColorStop(0, rimColors[0]);
+    rimGrad.addColorStop(0.5, rimColors[1]);
+    rimGrad.addColorStop(1, rimColors[2]);
+    ctx.fillStyle = rimGrad;
+
+    ctx.beginPath();
+    ctx.ellipse(backX, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const leftX = Math.min(backX, frontX);
+    const rightX = Math.max(backX, frontX);
+    ctx.fillRect(leftX, cy - ry, rightX - leftX, ry * 2);
+  }
+
+  // Coin face (360-degree Y-axis flip with crisp mipmap sprite)
+  const mip = getCoinMipCanvas(src, coinSize * dpr);
+  ctx.save();
+  ctx.translate(frontX, cy);
+  ctx.scale(cosA < 0 ? -scaleX : scaleX, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  if (mip) {
+    ctx.drawImage(mip, -coinSize / 2, -coinSize / 2, coinSize, coinSize);
+  } else {
+    drawFallbackCoin(ctx, 0, 0, coinSize * 0.45, isGold);
+  }
+
+  // Subtle specular sheen sweep as the coin turns past oblique angles
+  const sheenAlpha = 0.16 * Math.abs(sinA);
+  if (sheenAlpha > 0.01) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${sheenAlpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, coinSize * 0.46, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawCoins(
   ctx: CanvasRenderingContext2D,
   food: Point,
   golden: GoldenApple | null,
   c: number,
-  theme: ThemeConfig,
-  timeNow: number
+  _theme: ThemeConfig,
+  timeNow: number,
+  dpr = 1
 ) {
-  // Golden Apple
+  // Gold Bonus Coin (360° 3D spin in place)
   if (golden && golden.active) {
     const gx = (golden.x + 0.5) * c;
     const gy = (golden.y + 0.5) * c;
-    const bob = Math.sin(timeNow * 0.007) * (c * 0.08);
+    const bob = Math.sin(timeNow * 0.006) * (c * 0.05);
+    const coinSize = Math.round(c * 1.08);
+    const auraPulse = 0.45 + 0.2 * Math.sin(timeNow * 0.008);
 
-    const aura = ctx.createRadialGradient(gx, gy + bob, c * 0.1, gx, gy + bob, c * 0.85);
-    aura.addColorStop(0, "rgba(250, 204, 21, 0.55)");
-    aura.addColorStop(1, "rgba(250, 204, 21, 0)");
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(gx, gy + bob, c * 0.85, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(0,0,0,0.32)";
-    ctx.beginPath();
-    ctx.ellipse(gx, gy + c * 0.35, c * 0.38, c * 0.16, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const goldGrad = ctx.createRadialGradient(
-      gx - c * 0.1,
-      gy + bob - c * 0.1,
-      c * 0.05,
-      gx,
-      gy + bob,
-      c * 0.42
-    );
-    goldGrad.addColorStop(0, "#fef08a");
-    goldGrad.addColorStop(0.5, "#eab308");
-    goldGrad.addColorStop(1, "#a16207");
-    ctx.fillStyle = goldGrad;
-    ctx.beginPath();
-    ctx.arc(gx, gy + bob, c * 0.4, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(gx - c * 0.12, gy + bob - c * 0.12, c * 0.07, 0, Math.PI * 2);
-    ctx.fill();
+    drawSpinningCoin({
+      ctx,
+      src: "/coin-gold.png",
+      cx: gx,
+      cy: gy + bob,
+      baseY: gy,
+      c,
+      coinSize,
+      spinAngle: (timeNow * 0.0036) % (Math.PI * 2),
+      auraColorInner: `rgba(250, 204, 21, ${auraPulse.toFixed(2)})`,
+      auraColorOuter: "rgba(250, 204, 21, 0)",
+      auraRadius: c * 0.94,
+      rimColors: ["#fef08a", "#eab308", "#92400e"],
+      isGold: true,
+      dpr,
+    });
 
     const progress = golden.timeLeft / golden.maxTime;
     ctx.strokeStyle = "#fef08a";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = Math.max(2, c * 0.08);
     ctx.beginPath();
-    ctx.arc(gx, gy + bob, c * 0.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    ctx.arc(gx, gy + bob, c * 0.56, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
     ctx.stroke();
   }
 
-  // Regular 3D Apple
+  // Regular AFR Coin (360° 3D spin in place)
   const ax = (food.x + 0.5) * c;
   const ay = (food.y + 0.5) * c;
-  const appleBob = Math.sin(timeNow * 0.005) * (c * 0.06);
+  const coinBob = Math.sin(timeNow * 0.005) * (c * 0.045);
+  const coinSize = Math.round(c * 1.04);
+  const auraGlow = 0.28 + 0.12 * Math.sin(timeNow * 0.006);
 
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.beginPath();
-  ctx.ellipse(ax, ay + c * 0.35, c * 0.34, c * 0.15, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const appleGrad = ctx.createRadialGradient(
-    ax - c * 0.12,
-    ay + appleBob - c * 0.1,
-    c * 0.05,
-    ax,
-    ay + appleBob,
-    c * 0.38
-  );
-  appleGrad.addColorStop(0, theme.appleHighlight);
-  appleGrad.addColorStop(0.35, theme.appleColor);
-  appleGrad.addColorStop(1, "#831843");
-
-  ctx.fillStyle = appleGrad;
-  ctx.beginPath();
-  ctx.arc(ax, ay + appleBob + c * 0.04, c * 0.38, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
-  ctx.beginPath();
-  ctx.ellipse(
-    ax - c * 0.14,
-    ay + appleBob - c * 0.08,
-    c * 0.1,
-    c * 0.05,
-    -Math.PI / 4,
-    0,
-    Math.PI * 2
-  );
-  ctx.fill();
-
-  ctx.strokeStyle = "#78350f";
-  ctx.lineWidth = Math.max(2.5, c * 0.08);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(ax, ay + appleBob - c * 0.28);
-  ctx.quadraticCurveTo(
-    ax + c * 0.08,
-    ay + appleBob - c * 0.45,
-    ax + c * 0.15,
-    ay + appleBob - c * 0.48
-  );
-  ctx.stroke();
-
-  ctx.fillStyle = "#22c55e";
-  ctx.beginPath();
-  ctx.ellipse(
-    ax + c * 0.18,
-    ay + appleBob - c * 0.4,
-    c * 0.15,
-    c * 0.08,
-    Math.PI / 5,
-    0,
-    Math.PI * 2
-  );
-  ctx.fill();
+  drawSpinningCoin({
+    ctx,
+    src: "/coin-regular.png",
+    cx: ax,
+    cy: ay + coinBob,
+    baseY: ay,
+    c,
+    coinSize,
+    spinAngle: (timeNow * 0.0028) % (Math.PI * 2),
+    auraColorInner: `rgba(192, 132, 252, ${auraGlow.toFixed(2)})`,
+    auraColorOuter: "rgba(236, 72, 153, 0)",
+    auraRadius: c * 0.8,
+    rimColors: ["#a5b4fc", "#a855f7", "#9d174d"],
+    isGold: false,
+    dpr,
+  });
 }
+
+export const drawApples = drawCoins;
 
 export function drawParticlesAndTexts(
   ctx: CanvasRenderingContext2D,

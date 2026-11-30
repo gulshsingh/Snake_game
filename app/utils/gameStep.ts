@@ -119,7 +119,6 @@ export function executeGameStep(ctx: StepContext): void {
     cols,
     rows,
     cellSize: c,
-    theme,
     session,
     levelConfig,
     particles,
@@ -201,7 +200,7 @@ export function executeGameStep(ctx: StepContext): void {
 
     const foodPx = (g.food.x + 0.5) * c;
     const foodPy = (g.food.y + 0.5) * c;
-    pushJuiceParticles(particles, foodPx, foodPy, theme.appleColor, 20);
+    pushJuiceParticles(particles, foodPx, foodPy, "#c084fc", 20);
     const scoreLabel = nextCombo > 1 ? `+${pointsEarned} x${nextCombo}!` : `+${pointsEarned}`;
     pushFloatingText(
       floatingTexts,

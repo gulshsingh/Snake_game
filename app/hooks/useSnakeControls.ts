@@ -194,11 +194,11 @@ export function useSnakeControls({
 
   const turn = useCallback(
     (d: Direction) => {
-      if (statusRef.current === "level_clear") {
-        // Wait until the user explicitly taps Start Level on LevelClearModal
+      if (statusRef.current === "level_clear" || statusRef.current === "over") {
+        // Wait until the user explicitly chooses Retry / Start Level on the modal
         return;
       }
-      if (statusRef.current === "ready" || statusRef.current === "over") {
+      if (statusRef.current === "ready") {
         start(false);
         if (gameRef.current) {
           const isOpp = gameRef.current.dir.x + d.x === 0 && gameRef.current.dir.y + d.y === 0;
@@ -332,11 +332,19 @@ export function useSnakeControls({
         e.key === "p" ||
         e.key === "P"
       ) {
+        if (e.repeat) return;
         if (
           (e.key === " " || e.key === "Enter") &&
           statusRef.current !== "playing" &&
           e.target instanceof HTMLElement &&
           e.target.closest("button, a, [role='button']")
+        ) {
+          return;
+        }
+        if (
+          (e.key === "Escape" || e.key === "p" || e.key === "P") &&
+          statusRef.current !== "playing" &&
+          statusRef.current !== "paused"
         ) {
           return;
         }
@@ -346,6 +354,7 @@ export function useSnakeControls({
         e.preventDefault();
         toggleSound();
       } else if (e.key === "r" || e.key === "R") {
+        if (e.repeat) return;
         e.preventDefault();
         if (statusRef.current !== "level_clear") start(false);
       } else if (e.key === "f" || e.key === "F") {
